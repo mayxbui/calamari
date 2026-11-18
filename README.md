@@ -22,6 +22,22 @@ An open-source, command-line job-search assistant. Calamari keeps one verified c
 | `packages/adapters` | Browser autofill adapters |
 | `packages/cli` | The `calamari` command |
 
+## Your data
+
+Everything is stored as plain text in a git-ignored folder (`calamari-data/` by default, or the path in `CALAMARI_DATA_DIR`), so you can read, edit and back it up by hand.
+
+| File | Contents | Format |
+| --- | --- | --- |
+| `profile.yml`, `preferences.yml` | Your identity and search preferences | YAML |
+| `sources.yml`, `facts.yml` | Evidence sources and career facts | YAML |
+| `jobs/`, `scores/`, `documents/` | One record per job, score or document | JSON |
+| `applications.yml`, `follow-ups.yml` | Your pipeline and reminders | YAML |
+| `events.jsonl`, `ai-calls.jsonl` | Append-only history and model usage | JSON lines |
+
+**Approved facts are sealed.** Approving a fact stores a hash of its content. If you later edit an approved fact by hand, the hash no longer matches, the fact stops being usable, and it must be approved again. Generated documents may only cite facts that are approved and unchanged.
+
+Writes are atomic and guarded by a lock file, so a scheduled run and an interactive session cannot corrupt each other's data.
+
 ## Development
 
 Requires Node.js 22 or newer and pnpm.
