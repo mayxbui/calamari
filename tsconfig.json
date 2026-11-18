@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/models" },
+    { "path": "packages/providers" },
+    { "path": "packages/adapters" },
+    { "path": "packages/cli" }
+  ]
+}
