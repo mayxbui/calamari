@@ -24,7 +24,7 @@ An open-source, command-line job-search assistant. Calamari keeps one verified c
 
 ## Your data
 
-Everything is stored as plain text in `~/calamari/` (or the folder in `CALAMARI_DATA_DIR`), so you can read, edit and back it up by hand. It holds personal data, so keep it out of cloud-synced folders and repositories. Run `calamari setup` to enter your details.
+Everything is stored as plain text in `~/calamari/` (or the folder in `CALAMARI_DATA_DIR`), so you can read, edit and back it up by hand. It holds personal data, so keep it out of cloud-synced folders and repositories. Run `calamari setup` to enter your details, then `calamari apply <url>` to fill an application in Chrome or Edge. You check it and click Submit yourself. Dropdown-style controls are left to you for now.
 
 | File | Contents | Format |
 | --- | --- | --- |
