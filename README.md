@@ -24,11 +24,12 @@ An open-source, command-line job-search assistant. Calamari keeps one verified c
 
 ## Your data
 
-Everything is stored as plain text in a git-ignored folder (`calamari-data/` by default, or the path in `CALAMARI_DATA_DIR`), so you can read, edit and back it up by hand.
+Everything is stored as plain text in `~/calamari/` (or the folder in `CALAMARI_DATA_DIR`), so you can read, edit and back it up by hand. It holds personal data, so keep it out of cloud-synced folders and repositories. Run `calamari setup` to enter your details.
 
 | File | Contents | Format |
 | --- | --- | --- |
-| `profile.yml`, `preferences.yml` | Your identity and search preferences | YAML |
+| `config/profile.yml` | Your details and saved application answers | YAML |
+| `preferences.yml` | Search preferences | YAML |
 | `sources.yml`, `facts.yml` | Evidence sources and career facts | YAML |
 | `jobs/`, `scores/`, `documents/` | One record per job, score or document | JSON |
 | `applications.yml`, `follow-ups.yml` | Your pipeline and reminders | YAML |

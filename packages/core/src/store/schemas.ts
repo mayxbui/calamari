@@ -9,14 +9,48 @@ export const SafeIdSchema = z
 
 // ---------------------------------------------------------------- profile
 
-export const ProfileSchema = z.object({
-  fullName: z.string().min(1),
+export const ApplicantSchema = z.looseObject({
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
   email: z.string().optional(),
   phone: z.string().optional(),
   location: z.string().optional(),
-  links: z.array(z.object({ label: z.string(), url: z.string() })).default([]),
+  currentCompany: z.string().optional(),
+  links: z.record(z.string(), z.string()).default({}),
+  workAuthorization: z
+    .looseObject({
+      authorizedCountries: z.array(z.string()).default([]),
+      needsSponsorship: z.boolean().optional(),
+    })
+    .prefault({}),
+});
+export type Applicant = z.infer<typeof ApplicantSchema>;
+
+/** A saved answer to an application question. `reuse` controls whether autofill may use it unasked. */
+export const AnswerSchema = z.looseObject({
+  question: z.string().min(1),
+  aliases: z.array(z.string()).default([]),
+  answer: z.string(),
+  sensitive: z.boolean().default(false),
+  reuse: z.enum(["auto", "confirm", "never"]).default("confirm"),
+  learned: z.string().optional(),
+});
+export type Answer = z.infer<typeof AnswerSchema>;
+
+/** config/profile.yml. Loose, so later features can add sections without losing them. */
+export const ProfileSchema = z.looseObject({
+  applicant: ApplicantSchema.prefault({}),
+  /** Resume file to upload; relative paths are resolved against the data folder. */
+  resume: z.string().optional(),
+  answers: z.array(AnswerSchema).default([]),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
+
+/** A value to set in the profile, addressed by its path, e.g. ["applicant", "email"]. */
+export interface ProfileChange {
+  path: string[];
+  value: unknown;
+}
 
 export const PreferencesSchema = z.object({
   targetRoles: z.array(z.string()).default([]),

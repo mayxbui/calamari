@@ -1,12 +1,16 @@
 import { readdir } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { parseDocument } from "yaml";
 import { z } from "zod";
 import { factState, isUsableFact, sealFact } from "./facts.js";
 import {
   StoreError,
   appendJsonl,
+  atomicWrite,
   readJson,
   readJsonl,
+  readText,
   readYaml,
   withLock,
   writeJson,
@@ -35,6 +39,7 @@ import {
   type Job,
   type Preferences,
   type Profile,
+  type ProfileChange,
   type Score,
   type Source,
 } from "./schemas.js";
@@ -111,9 +116,9 @@ export class DataStore {
     this.documentFolder = new JsonFolder(join(dir, "documents"), DocumentRecordSchema);
   }
 
-  /** The data folder named by CALAMARI_DATA_DIR, or `calamari-data` in the current directory. */
+  /** The data folder named by CALAMARI_DATA_DIR, or `calamari` in the home directory. */
   static fromEnv(env: NodeJS.ProcessEnv = process.env): DataStore {
-    return new DataStore(resolve(env.CALAMARI_DATA_DIR ?? "calamari-data"));
+    return new DataStore(resolve(env.CALAMARI_DATA_DIR ?? join(homedir(), "calamari")));
   }
 
   private file(name: string): string {
@@ -122,12 +127,26 @@ export class DataStore {
 
   // --------------------------------------------------------------- profile
 
-  readProfile(): Promise<Profile | undefined> {
-    return readYaml(ProfileSchema.optional(), this.file("profile.yml"), undefined);
+  get profilePath(): string {
+    return join(this.dir, "config", "profile.yml");
   }
 
-  writeProfile(profile: Profile): Promise<void> {
-    return withLock(this.dir, () => writeYaml(ProfileSchema, this.file("profile.yml"), profile));
+  readProfile(): Promise<Profile | undefined> {
+    return readYaml(ProfileSchema.optional(), this.profilePath, undefined);
+  }
+
+  /** Sets values in the profile, keeping the user's comments and everything not named. */
+  updateProfile(changes: ProfileChange[]): Promise<Profile> {
+    return withLock(this.dir, async () => {
+      const path = this.profilePath;
+      const document = parseDocument((await readText(path)) ?? "");
+      if (document.errors.length > 0) throw new StoreError(`invalid YAML (${document.errors[0]!.message})`, path);
+      for (const change of changes) document.setIn(change.path, document.createNode(change.value));
+      const checked = ProfileSchema.safeParse(document.toJS() ?? {});
+      if (!checked.success) throw new StoreError(z.prettifyError(checked.error), path);
+      await atomicWrite(path, document.toString());
+      return checked.data;
+    });
   }
 
   readPreferences(): Promise<Preferences> {
