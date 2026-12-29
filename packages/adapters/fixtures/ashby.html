@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Test form: Ashby style</title>
+<form id="application">
+  <label for="_systemfield_name">Legal Name</label><input id="_systemfield_name" name="_systemfield_name" type="text" required>
+  <label for="_systemfield_email">Email</label><input id="_systemfield_email" name="_systemfield_email" type="email" required>
+  <label for="f-7a1">Phone</label><input id="f-7a1" name="f-7a1" type="tel" required>
+  <label for="_systemfield_resume">Resume</label><input id="_systemfield_resume" type="file" required>
+  <button type="submit" data-upload>Upload File</button>
+  <label for="f-7a2">LinkedIn Profile</label><input id="f-7a2" name="f-7a2" type="text" required>
+  <div class="fieldEntry">
+    <label>Are you able to work from our office?</label>
+    <button type="button" data-answer="Yes">Yes</button><button type="button" data-answer="No">No</button>
+    <input type="checkbox" name="f-7a3" hidden>
+  </div>
+  <button type="submit">Submit Application</button>
+</form>
+<script>
+  window.__submitted = false;
+  for (const b of document.querySelectorAll("[data-answer]")) {
+    b.onclick = () => {
+      const box = b.parentElement.querySelector("input");
+      box.checked = b.dataset.answer === "Yes";
+      box.dataset.value = b.dataset.answer;
+    };
+  }
+  application.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!e.submitter?.hasAttribute("data-upload")) window.__submitted = true;
+  });
+</script>

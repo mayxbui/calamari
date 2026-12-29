@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Test form: Greenhouse style</title>
+<form id="application">
+  <label for="first_name">First Name*</label><input id="first_name" type="text" required>
+  <label for="last_name">Last Name*</label><input id="last_name" type="text" required>
+  <label for="email">Email*</label><input id="email" type="text" required>
+  <label for="phone">Phone*</label><input id="phone" type="tel" required>
+  <label for="resume">Resume/CV</label><input id="resume" type="file">
+  <label for="cover_letter">Cover Letter</label><input id="cover_letter" type="file">
+  <label for="question_1001">LinkedIn Profile</label><input id="question_1001" type="text">
+  <label for="question_1002">Will you now or in the future require visa sponsorship?*</label>
+  <input id="question_1002" type="text" role="combobox" aria-required="true" autocomplete="off" data-options="Yes|No">
+  <label for="question_1003">What is your favorite kind of test?*</label><input id="question_1003" type="text" required>
+  <label for="gender">Gender</label>
+  <input id="gender" type="text" role="combobox" autocomplete="off" data-options="Female|Male|Decline to self-identify">
+  <button type="submit">Submit application</button>
+</form>
+<script>
+  window.__submitted = false;
+  application.addEventListener("submit", (e) => { e.preventDefault(); window.__submitted = true; });
+  // Combobox: typing filters a list; a value counts only once an option is picked.
+  for (const input of document.querySelectorAll("[role=combobox]")) {
+    const list = document.createElement("div");
+    list.setAttribute("role", "listbox");
+    input.after(list);
+    const render = () => {
+      delete input.dataset.value;
+      list.replaceChildren(...input.dataset.options.split("|")
+        .filter((o) => o.toLowerCase().startsWith(input.value.toLowerCase()))
+        .map((o) => {
+          const item = document.createElement("div");
+          item.setAttribute("role", "option");
+          item.textContent = o;
+          item.onclick = () => { input.value = o; input.dataset.value = o; list.replaceChildren(); };
+          return item;
+        }));
+    };
+    input.addEventListener("input", render);
+    input.addEventListener("focus", render);
+  }
+</script>
