@@ -14,29 +14,43 @@
   <label for="question_1003">What is your favorite kind of test?*</label><input id="question_1003" type="text" required>
   <label for="gender">Gender</label>
   <input id="gender" type="text" role="combobox" autocomplete="off" data-options="Female|Male|Decline to self-identify">
+  <label for="question_1004">Where did you find this job?</label>
+  <input id="question_1004" type="text" role="combobox" autocomplete="off" data-options="Job board (online)|Referral">
   <button type="submit">Submit application</button>
 </form>
 <script>
   window.__submitted = false;
   application.addEventListener("submit", (e) => { e.preventDefault(); window.__submitted = true; });
-  // Combobox: typing filters a list; a value counts only once an option is picked.
+  // Like the real dropdowns: typing filters a list, only picking an option counts,
+  // typed text is dropped on leaving, and a hidden twin input holds "required".
   for (const input of document.querySelectorAll("[role=combobox]")) {
+    const control = document.createElement("div");
+    control.className = "select__control";
+    const value = document.createElement("div");
+    value.className = "select__single-value";
     const list = document.createElement("div");
     list.setAttribute("role", "listbox");
-    input.after(list);
+    list.id = input.id + "-listbox";
+    const twin = document.createElement("input");
+    twin.setAttribute("aria-hidden", "true");
+    twin.tabIndex = -1;
+    input.replaceWith(control);
+    control.append(value, input);
+    control.after(twin, list);
     const render = () => {
-      delete input.dataset.value;
+      input.setAttribute("aria-controls", list.id);
       list.replaceChildren(...input.dataset.options.split("|")
         .filter((o) => o.toLowerCase().startsWith(input.value.toLowerCase()))
         .map((o) => {
           const item = document.createElement("div");
           item.setAttribute("role", "option");
           item.textContent = o;
-          item.onclick = () => { input.value = o; input.dataset.value = o; list.replaceChildren(); };
+          item.onmousedown = (e) => { e.preventDefault(); value.textContent = o; input.value = ""; list.replaceChildren(); };
           return item;
         }));
     };
     input.addEventListener("input", render);
-    input.addEventListener("focus", render);
+    input.addEventListener("click", render);
+    input.addEventListener("blur", () => { input.value = ""; list.replaceChildren(); });
   }
 </script>
