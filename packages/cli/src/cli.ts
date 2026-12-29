@@ -10,6 +10,7 @@ export function run(args: string[]): string {
     "",
     "Usage: calamari <command>",
     "",
-    "No commands are available yet.",
+    "Commands:",
+    "  setup    Enter the details used to fill in applications",
   ].join("\n");
 }

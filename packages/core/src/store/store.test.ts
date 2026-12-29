@@ -194,9 +194,9 @@ describe("jobs, scores and the tracker", () => {
   it("reads the profile and preferences, with defaults when absent", async () => {
     expect(await store.readProfile()).toBeUndefined();
     expect((await store.readPreferences()).targetRoles).toEqual([]);
-    await store.writeProfile({ fullName: "Example Person", links: [] });
+    await store.updateProfile([{ path: ["applicant", "firstName"], value: "Example" }]);
     await store.writePreferences({ targetRoles: ["Backend"], locations: [], dealBreakers: [], weights: {} });
-    expect((await store.readProfile())?.fullName).toBe("Example Person");
+    expect((await store.readProfile())?.applicant.firstName).toBe("Example");
     expect((await store.readPreferences()).targetRoles).toEqual(["Backend"]);
   });
 });

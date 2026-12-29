@@ -33,7 +33,7 @@ export async function doctor(store: DataStore): Promise<DoctorIssue[]> {
   const add = (severity: DoctorIssue["severity"], file: string, message: string) =>
     issues.push({ severity, file, message });
 
-  await load(issues, "profile.yml", undefined, () => store.readProfile());
+  await load(issues, "config/profile.yml", undefined, () => store.readProfile());
   await load(issues, "preferences.yml", undefined, () => store.readPreferences());
   const sources = await load(issues, "sources.yml", [], () => store.readSources());
   const facts = await load(issues, "facts.yml", [], () => store.readFacts());
