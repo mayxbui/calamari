@@ -12,5 +12,9 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "dependencies": {
+    "@calamari/core": "workspace:*",
+    "playwright-core": "^1.66.1"
   }
 }

@@ -11,6 +11,7 @@ export function run(args: string[]): string {
     "Usage: calamari <command>",
     "",
     "Commands:",
-    "  setup    Enter the details used to fill in applications",
+    "  setup         Enter the details used to fill in applications",
+    "  apply <url>   Fill an application form; you check it and submit",
   ].join("\n");
 }
