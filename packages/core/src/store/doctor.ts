@@ -40,7 +40,7 @@ export async function doctor(store: DataStore): Promise<DoctorIssue[]> {
   const jobs = await load(issues, "jobs/", [], () => store.listJobs());
   const scores = await load(issues, "scores/", [], () => store.listScores());
   const documents = await load(issues, "documents/", [], () => store.listDocuments());
-  const applications = await load(issues, "applications.yml", [], () => store.readApplications());
+  const applications = await load(issues, "pipeline/applications.yml", [], () => store.readApplications());
   const events = await load(issues, "events.jsonl", [], () => store.readEvents());
   const followUps = await load(issues, "follow-ups.yml", [], () => store.readFollowUps());
   await load(issues, "ai-calls.jsonl", [], () => store.readAiCalls());
@@ -53,7 +53,7 @@ export async function doctor(store: DataStore): Promise<DoctorIssue[]> {
   for (const id of findDuplicates(facts.map((f) => f.id))) add("error", "facts.yml", `duplicate fact id "${id}"`);
   for (const id of findDuplicates(sources.map((s) => s.id))) add("error", "sources.yml", `duplicate source id "${id}"`);
   for (const id of findDuplicates(applications.map((a) => a.id))) {
-    add("error", "applications.yml", `duplicate application id "${id}"`);
+    add("error", "pipeline/applications.yml", `duplicate application id "${id}"`);
   }
 
   for (const fact of facts) {
@@ -94,8 +94,8 @@ export async function doctor(store: DataStore): Promise<DoctorIssue[]> {
   }
 
   for (const application of applications) {
-    if (!jobIds.has(application.jobId)) {
-      add("error", "applications.yml", `application "${application.id}" refers to missing job "${application.jobId}"`);
+    if (application.jobId && !jobIds.has(application.jobId)) {
+      add("error", "pipeline/applications.yml", `application "${application.id}" refers to missing job "${application.jobId}"`);
     }
   }
   for (const event of events) {

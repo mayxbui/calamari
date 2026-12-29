@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { parseDocument } from "yaml";
+import { isSeq, parseDocument } from "yaml";
 import { z } from "zod";
 import { factState, isUsableFact, sealFact } from "./facts.js";
 import {
@@ -19,6 +19,7 @@ import {
 import { newId } from "./hash.js";
 import {
   AiCallSchema,
+  AnswerSchema,
   ApplicationEventSchema,
   ApplicationSchema,
   DocumentRecordSchema,
@@ -31,6 +32,7 @@ import {
   ScoreSchema,
   SourceSchema,
   type AiCall,
+  type Answer,
   type Application,
   type ApplicationEvent,
   type DocumentRecord,
@@ -146,6 +148,23 @@ export class DataStore {
       if (!checked.success) throw new StoreError(z.prettifyError(checked.error), path);
       await atomicWrite(path, document.toString());
       return checked.data;
+    });
+  }
+
+  /** Adds a saved answer, replacing one for the same question. Comments in the file are kept. */
+  saveAnswer(input: Partial<Answer> & Pick<Answer, "question" | "answer">): Promise<void> {
+    return withLock(this.dir, async () => {
+      const path = this.profilePath;
+      const answer = AnswerSchema.parse(input);
+      const existing = (await this.readProfile())?.answers ?? [];
+      const document = parseDocument((await readText(path)) ?? "");
+      const same = (text: string) => text.trim().toLowerCase() === answer.question.trim().toLowerCase();
+      const index = existing.findIndex((a) => same(a.question));
+      const node = document.createNode(answer);
+      if (index >= 0) document.setIn(["answers", index], node);
+      else if (existing.length > 0 && isSeq(document.get("answers"))) document.addIn(["answers"], node);
+      else document.set("answers", document.createNode([answer]));
+      await atomicWrite(path, document.toString());
     });
   }
 
@@ -322,7 +341,7 @@ export class DataStore {
   // ---------------------------------------------------------- applications
 
   async readApplications(): Promise<Application[]> {
-    return (await readYaml(ApplicationsFile, this.file("applications.yml"), {})).applications;
+    return (await readYaml(ApplicationsFile, this.file("pipeline/applications.yml"), {})).applications;
   }
 
   /** Adds or replaces an application, and logs a state change event when the state differs. */
@@ -334,7 +353,7 @@ export class DataStore {
       const previous = applications[index];
       if (index >= 0) applications[index] = checked;
       else applications.push(checked);
-      await writeYaml(ApplicationsFile, this.file("applications.yml"), { applications });
+      await writeYaml(ApplicationsFile, this.file("pipeline/applications.yml"), { applications });
       if (previous?.state !== checked.state) {
         await appendJsonl(ApplicationEventSchema, this.file("events.jsonl"), {
           applicationId: checked.id,

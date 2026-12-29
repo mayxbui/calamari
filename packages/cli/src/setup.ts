@@ -91,18 +91,25 @@ export async function runSetup(store: DataStore, io: SetupIO): Promise<void> {
   if (unanswered.length > 0) io.say(`Still needed before applying: ${unanswered.join(", ")}. Run setup again.`);
 }
 
-export async function setupCommand(store: DataStore): Promise<void> {
+/** Questions and answers on the terminal. Reads line by line, so piped input works too. */
+export function terminal(): SetupIO & { close(): void } {
   const rl = createInterface({ input: process.stdin });
   const lines = rl[Symbol.asyncIterator]();
+  return {
+    ask: async (question) => {
+      process.stdout.write(question);
+      return (await lines.next()).value ?? "";
+    },
+    say: (line) => console.log(line),
+    close: () => rl.close(),
+  };
+}
+
+export async function setupCommand(store: DataStore): Promise<void> {
+  const io = terminal();
   try {
-    await runSetup(store, {
-      ask: async (question) => {
-        process.stdout.write(question);
-        return (await lines.next()).value ?? "";
-      },
-      say: (line) => console.log(line),
-    });
+    await runSetup(store, io);
   } finally {
-    rl.close();
+    io.close();
   }
 }

@@ -24,7 +24,7 @@ An open-source, command-line job-search assistant. Calamari keeps one verified c
 
 ## Your data
 
-Everything is stored as plain text in `~/calamari/` (or the folder in `CALAMARI_DATA_DIR`), so you can read, edit and back it up by hand. It holds personal data, so keep it out of cloud-synced folders and repositories. Run `calamari setup` to enter your details, then `calamari apply <url>` to fill an application in Chrome or Edge. You check it and click Submit yourself. It picks from Greenhouse-style dropdowns; Yes/No buttons are left to you for now.
+Everything is stored as plain text in `~/calamari/` (or the folder in `CALAMARI_DATA_DIR`), so you can read, edit and back it up by hand. It holds personal data, so keep it out of cloud-synced folders and repositories. Run `calamari setup` to enter your details, then `calamari apply <url>` to fill an application in Chrome or Edge. It saves the questions it could not answer, if you let it, and records each application in `pipeline/applications.yml`. You check the form and click Submit yourself. It picks from Greenhouse-style dropdowns; Yes/No buttons are left to you for now.
 
 | File | Contents | Format |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Everything is stored as plain text in `~/calamari/` (or the folder in `CALAMARI_
 | `preferences.yml` | Search preferences | YAML |
 | `sources.yml`, `facts.yml` | Evidence sources and career facts | YAML |
 | `jobs/`, `scores/`, `documents/` | One record per job, score or document | JSON |
-| `applications.yml`, `follow-ups.yml` | Your pipeline and reminders | YAML |
+| `pipeline/applications.yml`, `follow-ups.yml` | Your pipeline and reminders | YAML |
 | `events.jsonl`, `ai-calls.jsonl` | Append-only history and model usage | JSON lines |
 
 **Approved facts are sealed.** Approving a fact stores a hash of its content. If you later edit an approved fact by hand, the hash no longer matches, the fact stops being usable, and it must be approved again. Generated documents may only cite facts that are approved and unchanged.
