@@ -1,8 +1,9 @@
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { ProfileSchema } from "@calamari/core";
 import type { Browser, Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./browser.js";
+import { matchOption } from "./combobox.js";
 import { fillForm } from "./fill.js";
 
 const fixture = (name: string) => new URL(`../fixtures/${name}.html`, import.meta.url).href;
@@ -22,6 +23,8 @@ const profile = ProfileSchema.parse({
     { question: "Are you authorized to work in this country?", answer: "Yes", sensitive: true, reuse: "auto" },
     { question: "How did you hear about us?", answer: "Referral" },
     { question: "Gender", answer: "Female", sensitive: true, reuse: "confirm" },
+    { question: "Will you now or in the future require visa sponsorship?", answer: "No", sensitive: true, reuse: "auto" },
+    { question: "Where did you find this job?", answer: "Job board", reuse: "auto" },
   ],
 });
 
@@ -44,6 +47,15 @@ const labels = (items: { label: string }[]) => items.map((i) => i.label);
 const fileCount = (page: Page, selector: string) =>
   page.locator(selector).evaluate((el) => (el as HTMLInputElement).files!.length);
 
+describe("matchOption", () => {
+  it("takes the same text or a single longer option, never a guess", () => {
+    expect(matchOption(["Yes", "No"], "no")).toBe(1);
+    expect(matchOption(["Yes, I do", "No, I do not"], "No")).toBe(1);
+    expect(matchOption(["United Kingdom", "United States"], "United")).toBe(-1);
+    expect(matchOption(["Nope"], "No")).toBe(-1);
+  });
+});
+
 describe("fillForm", () => {
   it("fills a Lever-style form, including choices", async () => {
     const { page, report } = await run("lever");
@@ -58,15 +70,17 @@ describe("fillForm", () => {
     expect(report.filled.find((f) => f.label === "How did you hear about us?")?.check).toContain("confirm");
   });
 
-  it("leaves dropdowns and unconfirmed sensitive answers to the user", async () => {
+  it("picks dropdown options and leaves unconfirmed sensitive answers to the user", async () => {
     const { page, report } = await run("greenhouse");
     expect(await page.inputValue("#first_name")).toBe("Ada");
     expect(await page.inputValue("#phone")).toBe("555-0100");
-    expect(await page.inputValue("#gender")).toBe("");
+    const picked = await page.locator(".select__single-value").allTextContents();
+    expect(picked).toEqual(["No", "", "Job board (online)"]);
+    expect(report.filled.find((f) => f.label === "Where did you find this job?")?.check).toContain("closest");
     expect(await fileCount(page, "#resume")).toBe(1);
     expect(await fileCount(page, "#cover_letter")).toBe(0);
     expect(report.skipped.find((s) => s.label === "Gender")?.reason).toBe("sensitive question");
-    expect(labels(report.skipped)).toContain("Will you now or in the future require visa sponsorship?");
+    expect(labels(report.skipped)).toContain("Cover Letter");
   });
 
   it("reports Ashby-style answer buttons without clicking any button", async () => {

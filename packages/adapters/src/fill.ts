@@ -1,5 +1,6 @@
 import type { Profile } from "@calamari/core";
-import type { Page } from "playwright-core";
+import type { Frame, Page } from "playwright-core";
+import { chooseOption, matchOption } from "./combobox.js";
 import { isResumeField, normalize, plan, type Planned } from "./match.js";
 import { scanFields, type Field } from "./scan.js";
 
@@ -38,12 +39,17 @@ function holds(field: Field, wanted: string): boolean {
 }
 
 /**
- * Puts a value in one field. Only fill, select and check are used, on tagged form controls:
+ * Puts a value in one field. Only tagged form controls and dropdown options are touched:
  * no button is ever clicked and no key is pressed, so the form cannot be sent from here.
+ * Returns why it could not, or for a dropdown, which option was picked.
  */
-async function enter(page: Page, field: Field, value: string): Promise<string | undefined> {
+async function enter(page: Page | Frame, field: Field, value: string): Promise<string | undefined | { picked: string }> {
   const target = page.locator(`[data-calamari-id="${field.id}"]`);
-  if (field.type === "combobox" || field.type === "buttons") return "this kind of control is not supported yet";
+  if (field.type === "buttons") return "this kind of control is not supported yet";
+  if (field.type === "combobox") {
+    const picked = await chooseOption(page, target, value);
+    return picked === undefined ? `"${value}" is not one of the choices` : { picked };
+  }
   if (field.type === "text" || field.type === "textarea") {
     await target.fill(value);
     return;
@@ -63,13 +69,13 @@ async function enter(page: Page, field: Field, value: string): Promise<string | 
 }
 
 /** The option's exact text, which the cleaned label may differ from. */
-function optionText(page: Page, field: Field, index: number): Promise<string> {
+function optionText(page: Page | Frame, field: Field, index: number): Promise<string> {
   return page
     .locator(`[data-calamari-id="${field.id}"]`)
     .evaluate((el, i) => [...(el as HTMLSelectElement).options].filter((o) => o.value !== "")[i]!.text, index);
 }
 
-export async function fillForm(page: Page, profile: Profile, options: FillOptions = {}): Promise<FillReport> {
+export async function fillForm(page: Page | Frame, profile: Profile, options: FillOptions = {}): Promise<FillReport> {
   const report: FillReport = { filled: [], skipped: [] };
   const skip = (field: Field, reason: string) =>
     report.skipped.push({ label: field.label || field.key, reason, required: field.required });
@@ -97,9 +103,14 @@ export async function fillForm(page: Page, profile: Profile, options: FillOption
       if (!field.value) skip(field, planned.skip);
       continue;
     }
-    const problem = await enter(page, field, planned.value).catch((err: Error) => err.message.split("\n")[0]);
-    if (problem) skip(field, problem);
-    else entered.push({ field, planned });
+    const result = await enter(page, field, planned.value).catch((err: Error) => err.message.split("\n")[0]);
+    if (typeof result === "string") skip(field, result);
+    else if (result) {
+      // A longer option than the saved answer is worth a look.
+      const check = matchOption([result.picked], planned.value) === 0 && normalize(result.picked) !== normalize(planned.value)
+        ? "closest option, confirm it" : planned.check;
+      entered.push({ field, planned: { ...planned, value: result.picked, ...(check && { check }) } });
+    } else entered.push({ field, planned });
   }
 
   // Read everything back, so only values that stuck are reported as filled.

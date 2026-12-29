@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core";
+import type { Frame, Page } from "playwright-core";
 
 export type FieldType = "text" | "textarea" | "select" | "radio" | "checkbox" | "file" | "combobox" | "buttons";
 
@@ -17,7 +17,7 @@ export interface Field {
 }
 
 /** Lists the fields of the application form. Reads the page and tags elements; it clicks nothing. */
-export function scanFields(page: Page): Promise<Field[]> {
+export function scanFields(page: Page | Frame): Promise<Field[]> {
   return page.evaluate(() => {
     type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     const clean = (text: string) => text.replace(/[*✱]/g, "").replace(/\s+/g, " ").trim();
@@ -41,6 +41,12 @@ export function scanFields(page: Page): Promise<Field[]> {
       }
       return "";
     };
+    /** What a dropdown has selected. Text typed into it is not a selection. */
+    const chosen = (input: HTMLInputElement) => {
+      const control = input.closest(".select__control");
+      if (!control) return input.dataset.value ?? input.value;
+      return clean([...control.querySelectorAll(".select__single-value, .select__multi-value__label")].map((e) => e.textContent).join(", "));
+    };
     const visible = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
 
     const fields: Field[] = [];
@@ -49,6 +55,8 @@ export function scanFields(page: Page): Promise<Field[]> {
     for (const el of document.querySelectorAll<Control>("input, select, textarea")) {
       const inputType = el.type;
       if (["hidden", "submit", "button", "reset", "image", "password", "search"].includes(inputType)) continue;
+      // Dropdown widgets keep a hidden twin input to hold "required"; it is not a field.
+      if (el.getAttribute("aria-hidden") === "true") continue;
       const box = el.parentElement;
       const answerButtons = inputType === "checkbox" && !visible(el)
         ? [...(box?.querySelectorAll("button[type=button]") ?? [])].map((b) => clean(b.textContent ?? ""))
@@ -86,11 +94,15 @@ export function scanFields(page: Page): Promise<Field[]> {
         : answerButtons;
       const value = el instanceof HTMLSelectElement
         ? (el.value === "" ? "" : clean(el.selectedOptions[0]?.text ?? ""))
-        : answerButtons.length > 0 ? ((el as HTMLInputElement).checked ? "Yes" : "") : el.value;
+        : answerButtons.length > 0 ? ((el as HTMLInputElement).checked ? "Yes" : "")
+        : type === "combobox" ? chosen(el as HTMLInputElement) : el.value;
       const id = String(next++);
       el.dataset.calamariId = id;
       fields.push({ id, type, inputType, key, required, options, value,
         label: type === "buttons" ? groupLabelOf(el) : labelOf(el) || groupLabelOf(el) });
+      // Upload fields are often labelled only "Attach"; their id says what they are for.
+      const added = fields[fields.length - 1]!;
+      if (type === "file" && /^(attach|upload( file)?)?$/i.test(added.label)) added.label = key.replace(/[_-]+/g, " ").trim();
     }
     return fields;
   });

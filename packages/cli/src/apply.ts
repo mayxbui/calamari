@@ -1,7 +1,7 @@
 import { access } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fillForm, launchBrowser, scanFields, type FillReport } from "@calamari/adapters";
+import { fillForm, findFormFrame, launchBrowser, type FillReport } from "@calamari/adapters";
 import type { DataStore } from "@calamari/core";
 
 export function formatReport(report: FillReport): string {
@@ -33,10 +33,12 @@ export async function applyCommand(store: DataStore, url: string | undefined): P
     await page.goto(url, { waitUntil: "load", timeout: 60_000 });
     // Some boards draw the form after the page has loaded.
     await page.waitForSelector("input, textarea", { state: "attached", timeout: 15_000 }).catch(() => {});
-    if ((await scanFields(page)).length === 0) {
+    let form = await findFormFrame(page);
+    if (!form) {
       await rl.question("No form found. Open the application form in the browser, then press Enter here. ");
+      form = (await findFormFrame(page)) ?? page.mainFrame();
     }
-    console.log(formatReport(await fillForm(page, profile, resume ? { resume } : {})));
+    console.log(formatReport(await fillForm(form, profile, resume ? { resume } : {})));
     console.log("\nCheck the form, complete the rest and click Submit yourself.");
     await rl.question("Press Enter here when you are done, to close the browser. ");
   } finally {
