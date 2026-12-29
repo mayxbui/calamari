@@ -62,7 +62,7 @@ function findAnswer(field: Field, answers: Answer[]): Answer | undefined {
  * Decides what to put in a field, or why to leave it for the user. Saved answers win over
  * profile rules. A sensitive answer is used only when it is marked for automatic reuse.
  */
-export function plan(field: Field, profile: Profile): Planned | { skip: string } {
+export function plan(field: Field, profile: Profile): Planned | { skip: string; missing?: string } {
   const answer = findAnswer(field, profile.answers);
   if (answer) {
     if (answer.reuse === "never") return { skip: "saved answer is marked never reuse" };
@@ -76,7 +76,11 @@ export function plan(field: Field, profile: Profile): Planned | { skip: string }
   for (const rule of RULES) {
     if (!(rule.key?.test(field.key) || rule.label.test(field.label))) continue;
     const value = rule.value(profile);
-    if (!value) return { skip: `${rule.path} is not in your profile` };
+    if (!value) {
+      // A combined value such as the full name has no single place to be saved.
+      const missing = rule.path.includes(" ") ? undefined : rule.path;
+      return { skip: `${rule.path} is not in your profile`, ...(missing && { missing }) };
+    }
     return { value, source: rule.path, ...(rule.check && { check: rule.check }) };
   }
   return { skip: "no saved answer" };

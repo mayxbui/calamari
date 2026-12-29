@@ -5,6 +5,8 @@ import { isResumeField, normalize, plan, type Planned } from "./match.js";
 import { scanFields, type Field } from "./scan.js";
 
 export interface Filled {
+  /** Identifies the field, to match it up after the user has worked on the form. */
+  id: string;
   label: string;
   value: string;
   source: string;
@@ -12,6 +14,9 @@ export interface Filled {
 }
 
 export interface Skipped {
+  id: string;
+  /** The profile value that would have filled this, if it were set. */
+  missing?: string;
   label: string;
   reason: string;
   required: boolean;
@@ -29,8 +34,17 @@ export interface FillOptions {
   settleMs?: number;
 }
 
+/** Stays the same across scans of one form. */
+export const fieldId = (field: Field) => `${field.key}|${field.label}`;
+
+/** What the form holds, in the words a saved answer would use. */
+export function answerOf(field: Field): string {
+  if (field.type === "checkbox" && field.options.length === 1) return field.value ? "Yes" : "";
+  return field.value;
+}
+
 /** Whether the form shows the value that was meant to be entered. */
-function holds(field: Field, wanted: string): boolean {
+export function holds(field: Field, wanted: string): boolean {
   if (field.inputType === "tel") {
     const digits = (s: string) => s.replace(/\D/g, "");
     return digits(field.value).endsWith(digits(wanted));
@@ -77,15 +91,15 @@ function optionText(page: Page | Frame, field: Field, index: number): Promise<st
 
 export async function fillForm(page: Page | Frame, profile: Profile, options: FillOptions = {}): Promise<FillReport> {
   const report: FillReport = { filled: [], skipped: [] };
-  const skip = (field: Field, reason: string) =>
-    report.skipped.push({ label: field.label || field.key, reason, required: field.required });
+  const skip = (field: Field, reason: string, missing?: string) =>
+    report.skipped.push({ id: fieldId(field), label: field.label || field.key, reason, required: field.required, ...(missing && { missing }) });
 
   // The resume goes first, because some boards parse it and overwrite other fields.
   let fields = await scanFields(page);
   const resumeField = fields.find(isResumeField);
   if (resumeField && options.resume) {
     await page.locator(`[data-calamari-id="${resumeField.id}"]`).setInputFiles(options.resume);
-    report.filled.push({ label: resumeField.label || "Resume", value: options.resume, source: "resume" });
+    report.filled.push({ id: fieldId(resumeField), label: resumeField.label || "Resume", value: options.resume, source: "resume" });
     await page.waitForTimeout(options.settleMs ?? 3000);
     fields = await scanFields(page);
   }
@@ -100,7 +114,7 @@ export async function fillForm(page: Page | Frame, profile: Profile, options: Fi
     const planned = plan(field, profile);
     if ("skip" in planned) {
       // Anything already in the field (a board default, or parsed from the resume) is left alone.
-      if (!field.value) skip(field, planned.skip);
+      if (!field.value) skip(field, planned.skip, planned.missing);
       continue;
     }
     const result = await enter(page, field, planned.value).catch((err: Error) => err.message.split("\n")[0]);
@@ -119,7 +133,7 @@ export async function fillForm(page: Page | Frame, profile: Profile, options: Fi
     const now = after.get(field.key);
     const single = field.type === "checkbox" && field.options.length === 1;
     const stuck = now && (single ? (now.value !== "") === /^yes$/i.test(planned.value) : holds(now, planned.value));
-    if (stuck) report.filled.push({ label: field.label || field.key, ...planned });
+    if (stuck) report.filled.push({ id: fieldId(field), label: field.label || field.key, ...planned });
     else skip(field, "the form did not keep the value");
   }
   return report;

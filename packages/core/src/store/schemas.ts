@@ -204,9 +204,20 @@ export const ApplicationStateSchema = z.enum([
 ]);
 export type ApplicationState = z.infer<typeof ApplicationStateSchema>;
 
+/** One question on a submitted form. `from` names the profile value used instead of copying it. */
+export const AskedQuestionSchema = z.object({
+  question: z.string(),
+  answer: z.string().optional(),
+  from: z.string().optional(),
+});
+export type AskedQuestion = z.infer<typeof AskedQuestionSchema>;
+
 export const ApplicationSchema = z.object({
   id: SafeIdSchema,
-  jobId: SafeIdSchema,
+  /** Absent for applications started straight from a link. */
+  jobId: SafeIdSchema.optional(),
+  url: z.string().optional(),
+  questions: z.array(AskedQuestionSchema).optional(),
   state: ApplicationStateSchema,
   appliedAt: isoDate.optional(),
   notes: z.string().optional(),

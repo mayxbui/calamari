@@ -1,8 +1,9 @@
 import { access } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createInterface } from "node:readline/promises";
-import { fillForm, findFormFrame, launchBrowser, type FillReport } from "@calamari/adapters";
+import { fillForm, findFormFrame, launchBrowser, scanFields, type FillReport } from "@calamari/adapters";
 import type { DataStore } from "@calamari/core";
+import { learn, recordApplication } from "./learn.js";
+import { terminal } from "./setup.js";
 
 export function formatReport(report: FillReport): string {
   const lines = [`Filled ${report.filled.length}:`];
@@ -26,7 +27,7 @@ export async function applyCommand(store: DataStore, url: string | undefined): P
     resume = undefined;
   }
 
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const io = terminal();
   const browser = await launchBrowser();
   try {
     const page = await (await browser.newContext({ viewport: null })).newPage();
@@ -35,14 +36,23 @@ export async function applyCommand(store: DataStore, url: string | undefined): P
     await page.waitForSelector("input, textarea", { state: "attached", timeout: 15_000 }).catch(() => {});
     let form = await findFormFrame(page);
     if (!form) {
-      await rl.question("No form found. Open the application form in the browser, then press Enter here. ");
+      await io.ask("No form found. Open the application form in the browser, then press Enter here. ");
       form = (await findFormFrame(page)) ?? page.mainFrame();
     }
-    console.log(formatReport(await fillForm(form, profile, resume ? { resume } : {})));
-    console.log("\nCheck the form, complete the rest and click Submit yourself.");
-    await rl.question("Press Enter here when you are done, to close the browser. ");
+    const report = await fillForm(form, profile, resume ? { resume } : {});
+    io.say(formatReport(report));
+    io.say("\nCheck the form and complete the rest in the browser.");
+    await io.ask("Press Enter here BEFORE you click Submit, so your answers can be read. ");
+
+    const fields = await scanFields(form).catch(() => []);
+    if (fields.length === 0) io.say("The form is gone, so only what was filled automatically is recorded.");
+    const questions = await learn(store, report, fields, io);
+
+    const submitted = /^y/i.test((await io.ask("Now click Submit. Did you submit it? (y/n) ")).trim());
+    await recordApplication(store, url, questions, submitted);
+    io.say(`Recorded as ${submitted ? "applied" : "not submitted"}.`);
   } finally {
-    rl.close();
+    io.close();
     await browser.close().catch(() => {});
   }
 }

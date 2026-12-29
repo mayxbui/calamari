@@ -13,5 +13,8 @@
   "dependencies": {
     "@calamari/adapters": "workspace:*",
     "@calamari/core": "workspace:*"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
   }
 }
