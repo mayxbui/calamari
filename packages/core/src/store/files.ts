@@ -64,7 +64,10 @@ export async function withLock<T>(dir: string, fn: () => Promise<T> | T, options
       await handle.close();
       break;
     } catch (err) {
-      if ((err as { code?: string }).code !== "EEXIST") throw err;
+      // Windows reports EPERM while another process is still deleting the lock file.
+      const code = (err as { code?: string }).code;
+      const busy = code === "EEXIST" || (code === "EPERM" && process.platform === "win32");
+      if (!busy || (code === "EPERM" && Date.now() - start > timeoutMs)) throw err;
       try {
         const info = await stat(lockPath);
         if (Date.now() - info.mtimeMs > staleMs) {
